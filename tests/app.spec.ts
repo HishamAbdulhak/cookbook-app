@@ -46,6 +46,8 @@ test('the font comes with the app, not from another site', async ({ page, baseUR
     },
   )
   await page.goto('/')
+  // Fonts are only asked for once there is text to draw in them.
+  await expect(page.getByRole('heading')).toBeVisible()
 
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready

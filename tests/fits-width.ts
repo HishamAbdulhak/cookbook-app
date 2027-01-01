@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test'
 
 /**
  * Every screen must fit the width and scroll only up and down.
- * Checking each box and line of text as well as the scroll width means that
- * content which is merely clipped still fails.
+ * Checking each box and line of text, and whether any box holds more than it
+ * shows, means that content which is merely cut off still fails.
  */
 export async function expectFitsWidth(page: Page) {
   const { scrollsSideways, outside } = await page.evaluate(() => {
@@ -14,7 +14,13 @@ export async function expectFitsWidth(page: Page) {
       if (box.width > 0 && (box.left < -0.5 || box.right > width + 0.5)) outside.push(what)
     }
     for (const element of document.body.querySelectorAll('*')) {
-      check(element.getBoundingClientRect(), element.outerHTML.slice(0, 80))
+      const what = element.outerHTML.slice(0, 80)
+      check(element.getBoundingClientRect(), what)
+      // A box that hides or scrolls whatever is wider than itself.
+      const holdsMore = element.scrollWidth > element.clientWidth + 1
+      if (holdsMore && getComputedStyle(element).overflowX !== 'visible') {
+        outside.push(`cut off: ${what}`)
+      }
     }
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
@@ -24,6 +30,6 @@ export async function expectFitsWidth(page: Page) {
     }
     return { scrollsSideways: root.scrollWidth > width, outside }
   })
-  expect(outside, 'content reaching past the sides of the screen').toEqual([])
+  expect(outside, 'content cut off, or reaching past the sides of the screen').toEqual([])
   expect(scrollsSideways, 'the page scrolls sideways').toBe(false)
 }
