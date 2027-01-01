@@ -1,0 +1,49 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font);
+  /* Long words and links wrap instead of widening the page. */
+  overflow-wrap: anywhere;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+}
+
+button {
+  border-radius: var(--corner);
+}
+
+/* The app's name, as it heads a screen. */
+.name {
+  margin: 0;
+  font-size: calc(29 * var(--design-px));
+  font-weight: 800;
+  line-height: calc(46 / 29);
+  letter-spacing: -0.02em;
+}
+
+/* Card paper. */
+.card {
+  background: var(--card) url('../assets/paper002.webp') 0 0 / 420px;
+  border-radius: var(--corner);
+}

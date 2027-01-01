@@ -1,0 +1,36 @@
+/* Colours, type and shapes that every screen shares. Light theme only. */
+:root {
+  --background: #f1f0ef;
+  --card: #f9f9f8;
+  --panel: #fdfdfc;
+  --text: #12354e;
+  --text-secondary: #34454c;
+  --red: #a62c37;
+  --green: #819238;
+  --coffee: #bb7125;
+  --border: #cfceca;
+  --control-edge: #82827c;
+  --ruled-line: rgb(18 53 78 / 27%);
+
+  --font: 'Besley Variable', Georgia, serif;
+  --corner: 3px;
+
+  /*
+   * One pixel of the design, measured in the reader's text size. Write sizes as
+   * calc(15 * var(--design-px)) so that they grow with the device's setting.
+   */
+  --design-px: calc(1rem / 16);
+
+  color-scheme: only light;
+}
+
+/*
+ * iPhone and iPad only follow the text size setting when the root uses a system
+ * text style. That style is 17px at the default setting, not 16px.
+ */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  :root {
+    font: -apple-system-body;
+    --design-px: calc(1rem / 17);
+  }
+}
