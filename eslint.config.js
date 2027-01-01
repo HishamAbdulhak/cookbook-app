@@ -5,7 +5,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig(
-  globalIgnores(['dist', 'test-results', 'playwright-report', 'prototype']),
+  globalIgnores(['dist', 'test-results', 'playwright-report', 'prototype', '.wrangler']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
