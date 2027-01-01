@@ -4,8 +4,15 @@ import { expect, type Page } from '@playwright/test'
  * Every screen must fit the width and scroll only up and down.
  * Checking each box and line of text, and whether any box holds more than it
  * shows, means that content which is merely cut off still fails.
+ *
+ * Measuring is repeated for a moment, because just after a resize WebKit can
+ * still report boxes at their old width. Content that really is too wide stays so.
  */
 export async function expectFitsWidth(page: Page) {
+  await expect(() => measureWidth(page)).toPass({ timeout: 2000 })
+}
+
+async function measureWidth(page: Page) {
   const { scrollsSideways, outside } = await page.evaluate(() => {
     const root = document.documentElement
     const width = root.clientWidth
