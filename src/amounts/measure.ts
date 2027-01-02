@@ -67,7 +67,7 @@ const volumes: [RegExp, number][] = [
 
 /**
  * False if both are weights, or both volumes, and they differ. Then one is not the other in another unit:
- * in "1kg fillets (150g)" the 150g may be the size of each. Recipes round their own conversions, so 15% is allowed.
+ * in "1kg fillets (150g)" the 150g may be the size of each. Recipes round their own conversions, so 21% is allowed ("50ml/2fl oz", "½ tsp (2 ml)").
  */
 function mayBeSameAmount(a: Measure, b: Measure): boolean {
   const sizes = [weights, volumes].map((table) =>
@@ -77,7 +77,7 @@ function mayBeSameAmount(a: Measure, b: Measure): boolean {
     }),
   )
   const [one, other] = sizes.find((pair) => pair.every((size) => size !== undefined)) ?? []
-  return !one || !other || Math.abs(one - other) <= 0.15 * Math.max(one, other)
+  return !one || !other || Math.abs(one - other) <= 0.21 * Math.max(one, other)
 }
 
 /**

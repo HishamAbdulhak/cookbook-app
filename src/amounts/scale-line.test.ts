@@ -133,6 +133,8 @@ describe('second amounts', () => {
     ['4 salmon fillets (about 1.5 lb/680g total)', '8 salmon fillets (about 3 lb/1360g total)'],
     ['1 pint (350g) berries', '2 pint (700g) berries'],
     ['5 millilitres (6g) glycerine', '10 millilitres (12g) glycerine'],
+    ['50ml/2fl oz milk', '100ml/4fl oz milk'],
+    ['1/2 tsp (2 ml) vanilla', '1 tsp (4 ml) vanilla'],
     ['1 oz (25g) butter', '2 oz (50g) butter'],
     ['1 lb/450g beef (16 oz)', '2 lb/900g beef (32 oz)'],
     ['1 cup (240ml/8 fl oz) milk', '2 cups (480ml/16 fl oz) milk'],
