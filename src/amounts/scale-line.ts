@@ -1,0 +1,148 @@
+import { digit, type Fraction, fraction, readAmount, requireServings, scaleAmount } from './fraction'
+import { length, lengthNext, scaleMeasures, skipSize, unitWord } from './measure'
+
+export type ScaledLine = {
+  text: string
+  /** `not-scaled` means the line has an amount that could not be read safely. */
+  status: 'scaled' | 'no-amount' | 'not-scaled'
+}
+
+const containerNames =
+  'cans?|tins?|jars?|packages?|packets?|packs?|pkgs?|boxe?s?|bags?|bottles?|cartons?|tubs?|containers?|pouche?s?|' +
+  'sachets?|envelopes?|blocks?|sticks?|tubes?|punnets?|bars?|loaf|loaves|sheets?|balls?|logs?|piece'
+const container = new RegExp(`\\b(?:${containerNames})\\b`, 'i')
+const containerNext = new RegExp(`^\\s*(?:${containerNames})\\b`, 'i')
+
+const roughly = '(?:(?:about|around|roughly|approx(?:imately|\\.)?)\\s+|[~≈]\\s*)?'
+const beforeAmount = new RegExp(`^\\s*(?:(?:[a-z]+ )*(?:juice|zest|rind) of\\s+)?${roughly}`, 'i')
+const beforeTotal = new RegExp(`^\\s*(?:or\\s+)?${roughly}`, 'i')
+
+/** Parts of a line that look like amounts and are not. */
+const notAmounts = [
+  /\b\d+(?:\.\d+)?\s?%/g,
+  /\bnotes?\s+#?\d+/gi,
+  /\bhalf[- ]and[- ]half\b/gi,
+  /\b(?:in|into) (?:half|halves|thirds|quarters|two)\b/gi,
+  // "cut into 1-inch cubes", but not "sliced, and 2cm ginger"
+  new RegExp(
+    `\\b(?:cut|sliced|diced|chopped|cubed|rolled|broken|torn|trimmed)(?: (?!and\\b|plus\\b)[a-z]+)* (?:\\d+ )?[^\\sa-z(),;]+[\\s-]?(?:${length})\\b`,
+    'gi',
+  ),
+]
+const numberWord =
+  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|hundred|dozen|half|quarters?|thirds?|couple|per)\b/i
+/** "An onion" is one onion, but "a pinch" has no number in it. */
+const single =
+  /(?:^\s*|\bof )an? (?!(?:(?:good|large|small|generous|big) )?(?:pinch|handful|splash|dash|drizzle|knob|little|few|bit|sprinkl|squeeze|glug))/i
+const another = new RegExp(`\\b(?:an?|another|extra) (?:${containerNames})\\b`, 'i')
+
+function mayHaveAmount(text: string): boolean {
+  const left = notAmounts.reduce((current, pattern) => current.replace(pattern, ' '), text)
+  return [digit, numberWord, unitWord, single, another].some((pattern) => pattern.test(left))
+}
+
+/** Shows an ingredient line for a different number of servings. */
+export function scaleLine(line: string, servings: { from: number; to: number }): ScaledLine {
+  const { from, to } = servings
+  requireServings(from, to)
+  if (!mayHaveAmount(line)) return { text: line, status: 'no-amount' }
+  const text = scaleAmounts(line, fraction(to, from))
+  if (text === null) return { text: line, status: 'not-scaled' }
+  // Unchanged servings show what the recipe says, without rounding it.
+  return { text: from === to ? line : text, status: 'scaled' }
+}
+
+/** Returns null for a line that cannot be read safely. */
+function scaleAmounts(line: string, factor: Fraction): string | null {
+  const [before] = beforeAmount.exec(line)!
+  if (mayHaveAmount(before)) return null
+  const text = line.slice(before.length)
+
+  const measures = scaleMeasures(text, factor)
+  if (measures) {
+    // "400g can" says how big the can is, not how much to use.
+    const [ingredient = ''] = withoutBrackets(measures.rest).split(',')
+    if (container.test(ingredient)) return null
+    const rest = scaleRest(measures.rest, factor, false)
+    return rest === null ? null : (before + measures.shown).replace(/≈\s*≈/, '≈') + rest
+  }
+
+  const count = readAmount(text)
+  if (!count) return null
+  const size = readPackSize(count.rest)
+  if (size === null) return null
+  const afterSize = count.rest.slice(size.length)
+  // A letter must follow, so "7up", "5-spice" and "2." are not counts. "1 T" and "1 c" are unclear spoons and cups.
+  if (!/^\s+\p{L}/u.test(afterSize) || /^\s+[ct]\b/i.test(afterSize) || lengthNext.test(afterSize)) return null
+  const rest = scaleRest(afterSize, factor, container.test(withoutBrackets(afterSize)) || /\)\s*\p{L}/u.test(afterSize))
+  return rest === null ? null : before + scaleAmount(count.amount, factor) + size + rest
+}
+
+const withoutBrackets = (text: string) => text.replace(/\([^()]*\)/g, ' ')
+
+/** The size between a count and what is counted, such as " x 400g" or " (16-ounce/454g)". Null if unclear. */
+function readPackSize(text: string): string | null {
+  const upTo = (rest: string) => text.slice(0, text.length - rest.length)
+
+  const cross = /^\s*[x×]\s*(?=\S)/i.exec(text)?.[0]
+  if (cross) {
+    const rest = text.slice(cross.length)
+    if (digit.test(rest.charAt(0))) {
+      // A length here would be a shape: "20 x 30cm".
+      const after = skipSize(rest, false)
+      return after === null ? null : upTo(after)
+    }
+    return /\s$/.test(cross) ? cross.trimEnd() : ''
+  }
+
+  const bracket = /^\s*\(([^()]*)\)/.exec(text)
+  if (bracket) {
+    const [all, inside = ''] = bracket
+    if (mayHaveAmount(inside) && !/^(?:\s*each)?\s*$/i.test(skipSize(inside.trim(), true) ?? 'unclear')) return null
+    return all
+  }
+
+  const space = /^\s+/.exec(text)?.[0] ?? ''
+  const rest = text.slice(space.length)
+  if (space && digit.test(rest.charAt(0))) {
+    const after = skipSize(rest, true)
+    if (after === null) return null
+    const hasHyphen = /^[^\s/]+-\p{L}/u.test(rest)
+    return hasHyphen || containerNext.test(after) ? upTo(after) : null
+  }
+  return ''
+}
+
+/** Scales the totals in brackets. Null if anything else in the text may be an amount. */
+function scaleRest(text: string, factor: Fraction, mayBeSize: boolean): string | null {
+  if (mayHaveAmount(withoutBrackets(text))) return null
+  let isSafe = true
+  const scaled = text.replace(/\(([^()]*)\)/g, (all, inside: string) => {
+    const shown = scaleBracket(inside, factor, mayBeSize)
+    isSafe &&= shown !== null
+    return shown === null ? all : `(${shown})`
+  })
+  return isSafe ? scaled : null
+}
+
+function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean): string | null {
+  if (!mayHaveAmount(inside)) return inside
+  const [before] = beforeTotal.exec(inside)!
+  const text = inside.slice(before.length)
+
+  const isEach = /^\s*(?:each|apiece)\s*$/i.test(skipSize(text, true) ?? '')
+  if (isEach) return inside
+  // "2 cans (400g)" and "2 salmon (150g) fillets" may mean each one or both.
+  if (mayBeSize) return null
+
+  const measures = scaleMeasures(text, factor, /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu) ?? scaleContainers(text, factor)
+  if (!measures || mayHaveAmount(measures.rest)) return null
+  return (before + measures.shown).replace(/≈\s*≈/, '≈') + measures.rest
+}
+
+/** "1 packet" or "2 sticks". */
+function scaleContainers(text: string, factor: Fraction): { shown: string; rest: string } | null {
+  const count = readAmount(text)
+  if (!count || !containerNext.test(count.rest)) return null
+  return { shown: scaleAmount(count.amount, factor), rest: count.rest }
+}

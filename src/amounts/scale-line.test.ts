@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest'
+import { scaleLine } from './scale-line'
+
+const double = { from: 2, to: 4 }
+const half = { from: 4, to: 2 }
+
+describe('reading amounts', () => {
+  it.each([
+    ['2 onions', '4 onions'],
+    ['1.5 onions', '3 onions'],
+    ['1/2 onion', '1 onion'],
+    ['1¾ onions', '3½ onions'],
+    ['1 & 1/2 onions', '3 onions'],
+    ['1 and 1/2 onions', '3 onions'],
+    ['1 1/2 onions', '3 onions'],
+    ['2-3 onions', '4-6 onions'],
+    ['2–3 onions', '4–6 onions'],
+    ['2 to 3 onions', '4 to 6 onions'],
+    ['1/2 - 3/4 onion', '1 - 1½ onion'],
+  ])('doubles "%s" to "%s"', (line, shown) => {
+    expect(scaleLine(line, double)).toEqual({ text: shown, status: 'scaled' })
+  })
+
+  it('does not round eggs', () => {
+    expect(scaleLine('3 eggs', half).text).toBe('1½ eggs')
+  })
+})
+
+describe('lines without an amount', () => {
+  it.each(['salt to taste', 'Flour, for dusting', 'A pinch of salt', '2% milk', ''])('leaves "%s" alone', (line) => {
+    expect(scaleLine(line, double)).toEqual({ text: line, status: 'no-amount' })
+  })
+})
+
+describe('cups, spoons and grams', () => {
+  it.each([
+    ['1 cup sugar', { from: 8, to: 1 }, '⅛ cup sugar'],
+    ['1 cup sugar', { from: 4, to: 1 }, '¼ cup sugar'],
+    ['1 cup sugar', { from: 3, to: 1 }, '⅓ cup sugar'],
+    ['1 tsp salt', { from: 2, to: 1 }, '½ tsp salt'],
+    ['1/3 cup sugar', { from: 1, to: 2 }, '⅔ cup sugar'],
+    ['1.5 tbsp oil', { from: 2, to: 1 }, '¾ tbsp oil'],
+    ['0.75 cups milk', { from: 2, to: 4 }, '1½ cups milk'],
+  ])('shows "%s" in kitchen fractions', (line, servings, shown) => {
+    expect(scaleLine(line, servings)).toEqual({ text: shown, status: 'scaled' })
+  })
+
+  it.each([
+    ['1/3 cup sugar', half, '2 tbsp + 2 tsp sugar'],
+    ['3/4 cup sugar', half, '6 tbsp sugar'],
+    ['2 3/4 cups sugar', half, '1 cup + 6 tbsp sugar'],
+    ['1 tbsp oil', { from: 6, to: 5 }, '2½ tsp oil'],
+  ])('shows "%s" in smaller spoons when that is exact', (line, servings, shown) => {
+    expect(scaleLine(line, servings).text).toBe(shown)
+  })
+
+  it.each([
+    ['1 cup sugar', { from: 10, to: 3 }, '≈⅓ cup sugar'],
+    ['1 cup sugar', { from: 5, to: 7 }, '≈1⅓ cups sugar'],
+    ['1 cup sugar', { from: 50, to: 99 }, '≈2 cups sugar'],
+    ['1 tsp salt', { from: 5, to: 3 }, '≈⅔ tsp salt'],
+    ['≈1 cup sugar', { from: 10, to: 3 }, '≈⅓ cup sugar'],
+  ])('rounds "%s" and marks it when nothing is exact', (line, servings, shown) => {
+    expect(scaleLine(line, servings).text).toBe(shown)
+  })
+
+  it.each([
+    ['375g flour', half, '188g flour'],
+    ['125 grams flour', { from: 3, to: 1 }, '42 grams flour'],
+    ['100-150 g flour', half, '50-75 g flour'],
+  ])('shows "%s" as whole grams', (line, servings, shown) => {
+    expect(scaleLine(line, servings).text).toBe(shown)
+  })
+
+  it.each([
+    ['250 ml milk', { from: 4, to: 3 }, '187.5 ml milk'],
+    ['250 ml milk', { from: 3, to: 1 }, '83⅓ ml milk'],
+    ['1.5 kg potatoes', half, '0.75 kg potatoes'],
+    ['1 lb beef', { from: 2, to: 3 }, '1½ lb beef'],
+  ])('shows "%s" exactly, because only cups, spoons and grams round', (line, servings, shown) => {
+    expect(scaleLine(line, servings).text).toBe(shown)
+  })
+
+  it.each([
+    ['1 cup milk', double, '2 cups milk'],
+    ['2 cups milk', half, '1 cup milk'],
+    ['1 tablespoon oil', double, '2 tablespoons oil'],
+    ['2 tablespoons oil', { from: 4, to: 1 }, '½ tablespoon oil'],
+    ['1-2 tbsp. oil', double, '2-4 tbsp. oil'],
+    ['1/3-1/2 cup milk', half, '2 tbsp + 2 tsp to ¼ cup milk'],
+    ['1/2-1 cup milk', { from: 5, to: 3 }, '≈⅓-⅔ cup milk'],
+  ])('keeps the unit of "%s" readable', (line, servings, shown) => {
+    expect(scaleLine(line, servings).text).toBe(shown)
+  })
+
+  it.each([
+    ['1 g saffron', { from: 4, to: 1 }],
+    ['1 g saffron', { from: 2, to: 3 }],
+    ['1/4 tsp salt', { from: 10, to: 3 }],
+  ])('does not scale "%s" when rounding would change it a lot', (line, servings) => {
+    expect(scaleLine(line, servings)).toEqual({ text: line, status: 'not-scaled' })
+  })
+})
+
+describe('pack sizes', () => {
+  it.each([
+    ['2 x 400g cans chickpeas', '4 x 400g cans chickpeas'],
+    ['2x400 g cans chickpeas', '4x400 g cans chickpeas'],
+    ['2 × 400g/14oz cans chickpeas', '4 × 400g/14oz cans chickpeas'],
+    ['1 (16-ounce/454g) package pasta', '2 (16-ounce/454g) package pasta'],
+    ['1 (14 1/2 oz) can tomatoes', '2 (14 1/2 oz) can tomatoes'],
+    ['2 400g cans chickpeas', '4 400g cans chickpeas'],
+    ['1 14.5 oz can tomatoes', '2 14.5 oz can tomatoes'],
+    ['2 6-ounce salmon fillets', '4 6-ounce salmon fillets'],
+    ['1 (2-inch) piece ginger', '2 (2-inch) piece ginger'],
+    ['2 chicken breasts (200g each)', '4 chicken breasts (200g each)'],
+    ['2 cans (400g each) chickpeas', '4 cans (400g each) chickpeas'],
+  ])('doubles how many, not how big: "%s"', (line, shown) => {
+    expect(scaleLine(line, double)).toEqual({ text: shown, status: 'scaled' })
+  })
+})
+
+describe('second amounts', () => {
+  it.each([
+    ['2 large eggs (100g)', '4 large eggs (200g)'],
+    ['1 cup (120g) flour, sifted', '2 cups (240g) flour, sifted'],
+    ['1 cup flour (120g / 4.2 oz)', '2 cups flour (240g / 8.4 oz)'],
+    ['250g / 8 oz butter', '500g / 16 oz butter'],
+    ['1/2 cup/120ml milk', '1 cup/240ml milk'],
+    ['2 cloves garlic (about 1 tsp minced)', '4 cloves garlic (about 2 tsp minced)'],
+    ['2 1/4 tsp (1 packet) yeast', '4½ tsp (2 packet) yeast'],
+    ['1 cup (2 sticks) butter', '2 cups (4 sticks) butter'],
+  ])('doubles every amount in "%s"', (line, shown) => {
+    expect(scaleLine(line, double)).toEqual({ text: shown, status: 'scaled' })
+  })
+})
+
+describe('numbers that are not amounts', () => {
+  it.each([
+    ['100g dark chocolate (70% cocoa)', '200g dark chocolate (70% cocoa)'],
+    ['1 cup 2% milk', '2 cups 2% milk'],
+    ['1 lb beef, cut into 1-inch cubes', '2 lb beef, cut into 1-inch cubes'],
+    ['2 carrots, sliced 1/2 cm thick', '4 carrots, sliced 1/2 cm thick'],
+    ['1 cup butter, softened (see Note 1)', '2 cups butter, softened (see Note 1)'],
+    ['1 lb beef, cut into 1 1/2-inch cubes', '2 lb beef, cut into 1 1/2-inch cubes'],
+    ['1 lb chicken, cut into pieces', '2 lb chicken, cut into pieces'],
+    ['400g chicken pieces', '800g chicken pieces'],
+    ['1 lemon, cut in half', '2 lemon, cut in half'],
+    ['1 cup half and half', '2 cups half and half'],
+  ])('leaves them alone in "%s"', (line, shown) => {
+    expect(scaleLine(line, double)).toEqual({ text: shown, status: 'scaled' })
+  })
+})
+
+describe('lines that cannot be read safely', () => {
+  it.each([
+    // Two amounts, or an amount that only part of the line would show
+    '1 cup plus 2 tbsp flour', '1 cup flour, plus 1 tbsp for dusting', '1 cup flour, plus a tablespoon',
+    '1 lb 2 oz beef', '2 tbsp butter or 1 tbsp oil', '1 or 2 chillies', '2 (or 3) eggs', '1 onion and 2cm ginger',
+    '1 onion, sliced, and 2cm ginger', '2 lemons, juice of one', '1 onion, half sliced', '1 tbsp butter per egg',
+    // A size, or a total that may be a size
+    '400g can tomatoes', '14-ounce can tomatoes', '200g block of feta', '2cm piece ginger', '20 x 30cm sheet pastry',
+    '1 can (400g) tomatoes', '2 cans chickpeas (800g)', '2 8 oz cream cheese', '1 1/2-ounce package yeast', '16/20 prawns',
+    '2 inch piece ginger', '2 in piece ginger', '8 1/2 inch slices bread', '2 salmon (150g) fillets', '2 1/4 ounce envelopes yeast',
+    // Numbers written in an unclear way
+    '11/2 cups flour', '1-1/2 cups flour', '3-2 eggs', '1,000g flour', '1,5 kg flour', '1/0 cup flour', '2/4 cup flour',
+    '0 eggs', '1/2/3 cups flour', '1-2-3 eggs', '2+ cups flour',
+    // No amount at the start, or something else there
+    'Flour 200g', 'One onion', 'An onion', 'Half an onion', 'Juice of a lemon', 'Two (400g) cans tomatoes', '2. 1 cup flour',
+    '5-spice powder', '7up', '180°C water', '2', '1 T sugar', '1 c. sugar',
+    'Two cups sugar and juice of 1 lemon', 'Fifteen basil leaves', '⅐ onion', '２ onions', '1 egg, 1 yolk',
+    // A heaped spoon is not an exact part of a cup
+    '1 heaped tbsp flour', '2 eggs [100g]', '1 cup flour (120g', '1 onion (size 10)',
+  ])('returns "%s" as written', (line) => {
+    expect(scaleLine(line, double)).toEqual({ text: line, status: 'not-scaled' })
+  })
+})
+
+describe('other lines', () => {
+  it.each([
+    ['about 2 cups flour', 'about 4 cups flour'],
+    ['Juice of 1 lemon', 'Juice of 2 lemon'],
+    ['Finely grated zest and juice of 1/2 lemon', 'Finely grated zest and juice of 1 lemon'],
+  ])('reads the amount in "%s"', (line, shown) => {
+    expect(scaleLine(line, double)).toEqual({ text: shown, status: 'scaled' })
+  })
+
+  it('shows lines as written when the servings are unchanged', () => {
+    const same = { from: 4, to: 4 }
+    expect(scaleLine('0.4 cup milk', same)).toEqual({ text: '0.4 cup milk', status: 'scaled' })
+    expect(scaleLine('1 or 2 chillies', same)).toEqual({ text: '1 or 2 chillies', status: 'not-scaled' })
+  })
+
+  it.each([0, -1, 1.5, NaN, Infinity])('refuses %d servings', (to) => {
+    expect(() => scaleLine('1 egg', { from: 4, to })).toThrow(RangeError)
+  })
+})
