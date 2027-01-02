@@ -131,6 +131,14 @@ describe('second amounts', () => {
     ['2 egg whites, beaten (70g)', '4 egg whites, beaten (140g)'],
     ['4 salmon fillets (600g in total)', '8 salmon fillets (1200g in total)'],
     ['4 salmon fillets (about 1.5 lb/680g total)', '8 salmon fillets (about 3 lb/1360g total)'],
+    ['1 pint (350g) berries', '2 pint (700g) berries'],
+    ['5 millilitres (6g) glycerine', '10 millilitres (12g) glycerine'],
+    ['1 oz (25g) butter', '2 oz (50g) butter'],
+    ['1 lb/450g beef (16 oz)', '2 lb/900g beef (32 oz)'],
+    ['1 cup (240ml/8 fl oz) milk', '2 cups (480ml/16 fl oz) milk'],
+    ['1 pint (568ml) milk', '2 pint (1136ml) milk'],
+    ['1 pint (473ml) cream', '2 pint (946ml) cream'],
+    ['1-1.5 kg (2-3 lb) lamb', '2-3 kg (4-6 lb) lamb'],
     ['1 lb (16 oz) pasta', '2 lb (32 oz) pasta'],
     ['1 lb chicken breasts (8 oz each)', '2 lb chicken breasts (8 oz each)'],
     ['2 cans chickpeas (800g total)', '4 cans chickpeas (1600g total)'],
@@ -176,6 +184,8 @@ describe('lines that cannot be read safely', () => {
     '4 salmon fillets (6 oz)', '4 potatoes (200g)', '2 cloves garlic (about 1 tsp minced)', '1 bunch spinach (about 4 cups)',
     '2 cans chickpeas (400g, 480g total drained)', '4 salmon fillets (150g/600g total)', '2 eggs (50g, 100g total)',
     '1 cup each blueberries and raspberries (150g each)', '2 lb salmon fillets (6 oz)',
+    '1kg salmon fillets (150g)', '2 lb salmon fillets (170g)', '2 lb (900g) salmon fillets (6 oz)', '1 litre juice (250ml)',
+    '4 chicken breasts (6 oz/680g total)', '1 cup each blueberries and raspberries (5 oz apiece)',
     '2 egg noodle nests (100g)', '2 eggplants (600g)',
     '8 oz brick cream cheese', '250g tray mushrooms', '9 oz roll puff pastry',
     // A number that is part of the name
@@ -188,7 +198,7 @@ describe('lines that cannot be read safely', () => {
     '5-spice powder', '7up', '180°C water', '2', '1 T sugar', '1 c. sugar',
     'Two cups sugar and juice of 1 lemon', 'Fifteen basil leaves', '⅐ onion', '２ onions', '1 egg, 1 yolk',
     'Juice from a lemon', 'Salt and an egg', 'Can of tomatoes', 'Single egg', 'Pair of chicken breasts', 'Bunch of parsley',
-    'Small tin of tomatoes', 'Large bunch of basil', 'Bunch parsley', 'Clove garlic',
+    'Cans of tomatoes', 'Medium-sized bunch of basil', 'Thumb-sized piece of ginger', 'Small tin of tomatoes', 'Large bunch of basil', 'Bunch parsley', 'Clove garlic',
     // A heaped spoon is not an exact part of a cup
     '1 heaped tbsp flour', '2 eggs [100g]', '1 cup flour (120g', '1 onion (size 10)',
   ])('returns "%s" as written', (line) => {

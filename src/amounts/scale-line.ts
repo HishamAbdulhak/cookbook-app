@@ -1,5 +1,5 @@
 import { digit, type Fraction, fraction, readAmount, scaleAmount } from './fraction'
-import { type Kind, lengthUnits, numberWord, scaleMeasures, sizeNext, skipSize, unitWord } from './measure'
+import { lengthUnits, type Measure, numberWord, scaleMeasures, sizeNext, skipSize, unitWord } from './measure'
 import { requireServings } from './servings'
 
 export type ScaledLine = {
@@ -37,7 +37,7 @@ const singleItem =
 const anotherContainer = new RegExp(`\\b(?:an?|another|extra) (?:${containerNames})\\b`, 'i')
 /** "Can of tomatoes" and "large bunch parsley" mean one of them. "Rolls, to serve" has no number. */
 const startsWithItem = new RegExp(
-  `^\\s*(?:(?:small|medium|large|big) )?(?:single (?!cream)|(?!tin foil)(?:${containerNames}|pair|bunch|head|bulb|clove|slice|stalk|sprig)(?<!s) [a-z])`,
+  `^\\s*(?:(?:small|medium|large|big|thumb)(?:-sized?)? )?(?:single (?!cream)|(?!tin foil)(?:${containerNames}|pair|bunch|head|bulb|clove|slice|stalk|sprig)(?: of |(?<!s) [a-z]))`,
   'i',
 )
 /** "5 spice powder" and "2 percent milk": the number belongs to the name. */
@@ -72,15 +72,13 @@ function scaleAmounts(line: string, factor: Fraction): string | null {
   if (mayHaveAmount(before)) return null
   const text = line.slice(before.length)
 
-  const kinds = new Set<Kind>()
-  const measures = scaleMeasures(text, factor, kinds)
+  const seen: Measure[] = []
+  const measures = scaleMeasures(text, factor, seen)
   if (measures) {
     // "400g can" says how big the can is, not how much to use.
     const [ingredient = ''] = withoutBrackets(measures.rest).split(',')
     if (container.test(ingredient)) return null
-    // "1 lb (16 oz) pasta" repeats the amount. "2 lb fillets (6 oz)" may give the size of each one.
-    if (/^\s*\(/.test(measures.rest)) kinds.clear()
-    const rest = scaleRest(measures.rest, factor, false, kinds)
+    const rest = scaleRest(measures.rest, factor, false, seen)
     return rest === null ? null : withMark(before, measures.shown) + rest
   }
 
@@ -135,21 +133,21 @@ function readPackSize(text: string): string | null {
 }
 
 /** Scales the totals in brackets. Null if anything else in the text may be an amount. */
-function scaleRest(text: string, factor: Fraction, mayBeSize: boolean, kinds = new Set<Kind>()): string | null {
+function scaleRest(text: string, factor: Fraction, mayBeSize: boolean, seen: Measure[] = []): string | null {
   const outside = withoutBrackets(text)
   if (mayHaveAmount(outside)) return null
   // In "1 cup each blueberries and raspberries (150g each)", the 150g is for each ingredient.
-  if (/\beach\b/i.test(outside) && /\([^()]*\beach\b/i.test(text)) return null
+  if (/\b(?:each|apiece)\b/i.test(outside) && /\([^()]*\b(?:each|apiece)\b/i.test(text)) return null
   let isSafe = true
   const scaled = text.replace(/\(([^()]*)\)/g, (all, inside: string) => {
-    const shown = scaleBracket(inside, factor, mayBeSize, kinds)
+    const shown = scaleBracket(inside, factor, mayBeSize, seen)
     isSafe &&= shown !== null
     return shown === null ? all : `(${shown})`
   })
   return isSafe ? scaled : null
 }
 
-function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean, kinds: Set<Kind>): string | null {
+function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean, seen: Measure[]): string | null {
   if (!mayHaveAmount(inside)) return inside
   const [before] = beforeTotal.exec(inside)!
   const text = inside.slice(before.length)
@@ -161,7 +159,7 @@ function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean, kind
 
   // In "(400g, 480g total)" only the last amount is the total.
   const separator = isTotal ? undefined : /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu
-  const measures = scaleMeasures(text, factor, new Set(kinds), separator) ?? scaleContainers(text, factor)
+  const measures = scaleMeasures(text, factor, [...seen], separator) ?? scaleContainers(text, factor)
   if (!measures || !afterTotal.test(measures.rest)) return null
   return withMark(before, measures.shown) + measures.rest
 }

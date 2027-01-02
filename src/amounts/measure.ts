@@ -11,7 +11,7 @@ const names = {
     'fluid ounces?|fl\\.? ?oz|ounces?|oz|pounds?|lbs?|pints?|pts?|quarts?|qts?|gallons?|gal',
   length: 'inch(?:es)?|cms?|centimet(?:er|re)s?|mms?|millimet(?:er|re)s?',
 }
-export type Kind = keyof typeof names
+type Kind = keyof typeof names
 
 const unitAtStart = (gap: string, kinds: Kind[]) =>
   new RegExp(
@@ -41,7 +41,7 @@ export const numberWord =
 const slash = /^\s*\/\s*/
 
 /** An amount with its unit, such as "1/2 cup" or "200-250g". */
-type Measure = { amount: Amount; gap: string; unit: string; kind: Kind }
+export type Measure = { amount: Amount; gap: string; unit: string; kind: Kind }
 
 function readMeasure(text: string, unitPattern: RegExp): { measure: Measure; rest: string } | null {
   const read = readAmount(text)
@@ -55,15 +55,39 @@ function readMeasure(text: string, unitPattern: RegExp): { measure: Measure; res
   }
 }
 
+/** Rough sizes in grams and millilitres. Pints and larger are between the US and UK ones. */
+const weights: [RegExp, number][] = [
+  [/^(?:mg|millig)/i, 0.001], [/^k/i, 1000], [/^g(?!al)/i, 1], [/^o/i, 28.35], [/^(?:lb|pound)/i, 453.6],
+]
+const volumes: [RegExp, number][] = [
+  [/^cup/i, 240], [/^(?:tb|tablesp)/i, 15], [/^(?:ts|teasp)/i, 5],
+  [/^(?:ml|millil)/i, 1], [/^(?:cl|centil)/i, 10], [/^(?:dl|decil)/i, 100], [/^l(?!b)/i, 1000],
+  [/^fl/i, 29.6], [/^(?:pt|pint)/i, 520], [/^(?:qt|quart)/i, 1040], [/^gal/i, 4160],
+]
+
+/**
+ * False if both are weights, or both volumes, and they differ. Then one is not the other in another unit:
+ * in "1kg fillets (150g)" the 150g may be the size of each. Recipes round their own conversions, so 15% is allowed.
+ */
+function mayBeSameAmount(a: Measure, b: Measure): boolean {
+  const sizes = [weights, volumes].map((table) =>
+    [a, b].map(({ amount, unit }) => {
+      const size = table.find(([name]) => name.test(unit))?.[1]
+      return size && size * valueOf(amount.ends[0]!)
+    }),
+  )
+  const [one, other] = sizes.find((pair) => pair.every((size) => size !== undefined)) ?? []
+  return !one || !other || Math.abs(one - other) <= 0.15 * Math.max(one, other)
+}
+
 /**
  * Scales the measures `text` starts with: one, or the same amount in several units ("250g / 8 oz").
- * Two measures of one kind, such as "150g/600g", are not the same amount, so they are refused.
- * `seen` holds the kinds already used, and gains the ones read here.
+ * They must also agree with the ones already `seen` in the line, and are added to it.
  */
 export function scaleMeasures(
   text: string,
   factor: Fraction,
-  seen = new Set<Kind>(),
+  seen: Measure[] = [],
   separator = slash,
 ): { shown: string; rest: string } | null {
   let shown = ''
@@ -71,8 +95,8 @@ export function scaleMeasures(
   for (;;) {
     const read = readMeasure(rest, scalableUnit)
     const scaled = read && showMeasure(read.measure, factor)
-    if (!scaled || seen.has(read.measure.kind)) return null
-    seen.add(read.measure.kind)
+    if (!scaled || !seen.every((each) => mayBeSameAmount(each, read.measure))) return null
+    seen.push(read.measure)
     shown += scaled
     rest = read.rest
     const between = separator.exec(rest)?.[0]
