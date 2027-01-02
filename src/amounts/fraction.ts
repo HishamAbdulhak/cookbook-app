@@ -28,8 +28,8 @@ const number = [
   `\\d*\\.\\d+`,
   `\\d+`,
 ].join('|')
-const wholeNumber = `(?:${number})(?![\\d${fractionCharacters}]|[/⁄.,]\\d)`
-const amountAtStart = new RegExp(`^(${wholeNumber})(?:(\\s*[-–—]\\s*|\\s+to\\s+)(${wholeNumber}))?`, 'i')
+const completeNumber = `(?:${number})(?![\\d${fractionCharacters}]|[/⁄.,]\\d)`
+const amountAtStart = new RegExp(`^(${completeNumber})(?:(\\s*[-–—]\\s*|\\s+to\\s+)(${completeNumber}))?`, 'i')
 
 // Others, such as "16/20 prawns", are more likely to be a size than a fraction.
 const writtenBottoms = [2, 3, 4, 5, 6, 8, 16]
@@ -90,9 +90,3 @@ export function showExact(exact: Fraction, asDecimal = false): string {
 
 export const scaleAmount = ({ ends, separator, isDecimal }: Amount, factor: Fraction) =>
   ends.map((end) => showExact(times(end, factor), isDecimal)).join(separator)
-
-export function requireServings(...numbers: number[]) {
-  if (!numbers.every((number) => Number.isSafeInteger(number) && number > 0)) {
-    throw new RangeError('Servings must be whole numbers above zero')
-  }
-}

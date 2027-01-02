@@ -1,5 +1,6 @@
-import { digit, type Fraction, fraction, readAmount, requireServings, scaleAmount } from './fraction'
-import { length, lengthNext, scaleMeasures, skipSize, unitWord } from './measure'
+import { digit, type Fraction, fraction, readAmount, scaleAmount } from './fraction'
+import { lengthUnits, numberWord, scaleMeasures, sizeNext, skipSize, unitWord } from './measure'
+import { requireServings } from './servings'
 
 export type ScaledLine = {
   text: string
@@ -9,7 +10,8 @@ export type ScaledLine = {
 
 const containerNames =
   'cans?|tins?|jars?|packages?|packets?|packs?|pkgs?|boxe?s?|bags?|bottles?|cartons?|tubs?|containers?|pouche?s?|' +
-  'sachets?|envelopes?|blocks?|sticks?|tubes?|punnets?|bars?|loaf|loaves|sheets?|balls?|logs?|piece'
+  'sachets?|envelopes?|blocks?|sticks?|tubes?|punnets?|bars?|loaf|loaves|sheets?|balls?|logs?|piece|' +
+  'bricks?|trays?|rolls?|slabs?|baskets?|wedges?|chunks?|pots?'
 const container = new RegExp(`\\b(?:${containerNames})\\b`, 'i')
 const containerNext = new RegExp(`^\\s*(?:${containerNames})\\b`, 'i')
 
@@ -25,27 +27,34 @@ const notAmounts = [
   /\b(?:in|into) (?:half|halves|thirds|quarters|two)\b/gi,
   // "cut into 1-inch cubes", but not "sliced, and 2cm ginger"
   new RegExp(
-    `\\b(?:cut|sliced|diced|chopped|cubed|rolled|broken|torn|trimmed)(?: (?!and\\b|plus\\b)[a-z]+)* (?:\\d+ )?[^\\sa-z(),;]+[\\s-]?(?:${length})\\b`,
+    `\\b(?:cut|sliced|diced|chopped|cubed|rolled|broken|torn|trimmed)(?: (?!and\\b|plus\\b)[a-z]+)* (?:\\d+ )?[^\\sa-z(),;]+[\\s-]?(?:${lengthUnits})\\b`,
     'gi',
   ),
 ]
-const numberWord =
-  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|hundred|dozen|half|quarters?|thirds?|couple|per)\b/i
 /** "An onion" is one onion, but "a pinch" has no number in it. */
-const single =
-  /(?:^\s*|\bof )an? (?!(?:(?:good|large|small|generous|big) )?(?:pinch|handful|splash|dash|drizzle|knob|little|few|bit|sprinkl|squeeze|glug))/i
-const another = new RegExp(`\\b(?:an?|another|extra) (?:${containerNames})\\b`, 'i')
+const singleItem =
+  /(?:^\s*|\b(?:of|from|plus|and|or) |[,&+] ?)an? (?!(?:(?:good|large|small|generous|big) )?(?:pinch|handful|splash|dash|drizzle|knob|little|few|bit|sprinkl|squeeze|glug))/i
+const anotherContainer = new RegExp(`\\b(?:an?|another|extra) (?:${containerNames})\\b`, 'i')
+/** "Can of tomatoes" and "bunch of parsley" mean one of them. */
+const startsWithItem = new RegExp(
+  `^\\s*(?:(?:${containerNames}|single)\\b|(?:pair|bunch|head|bulb|clove|slice|stalk|sprig) of\\b)`,
+  'i',
+)
+/** "5 spice powder" and "2 percent milk": the number belongs to the name. */
+const nameNext = /^\s+(?:spice|grain|seed|bean|cheese|percent|per cent)\b/i
+/** Words that may follow a total in brackets. Others, such as "15 oz can", may make it a size. */
+const afterTotal = /^(?:[\s,]+(?:\p{L}+ed|\p{L}+ly|in|total|weight|dry|fresh|frozen|raw|ground|without|shells?))*\s*$/iu
 
 function mayHaveAmount(text: string): boolean {
   const left = notAmounts.reduce((current, pattern) => current.replace(pattern, ' '), text)
-  return [digit, numberWord, unitWord, single, another].some((pattern) => pattern.test(left))
+  return [digit, numberWord, unitWord, singleItem, anotherContainer].some((pattern) => pattern.test(left))
 }
 
 /** Shows an ingredient line for a different number of servings. */
 export function scaleLine(line: string, servings: { from: number; to: number }): ScaledLine {
   const { from, to } = servings
   requireServings(from, to)
-  if (!mayHaveAmount(line)) return { text: line, status: 'no-amount' }
+  if (!mayHaveAmount(line) && !startsWithItem.test(line)) return { text: line, status: 'no-amount' }
   const text = scaleAmounts(line, fraction(to, from))
   if (text === null) return { text: line, status: 'not-scaled' }
   // Unchanged servings show what the recipe says, without rounding it.
@@ -64,7 +73,7 @@ function scaleAmounts(line: string, factor: Fraction): string | null {
     const [ingredient = ''] = withoutBrackets(measures.rest).split(',')
     if (container.test(ingredient)) return null
     const rest = scaleRest(measures.rest, factor, false)
-    return rest === null ? null : (before + measures.shown).replace(/≈\s*≈/, '≈') + rest
+    return rest === null ? null : withMark(before, measures.shown) + rest
   }
 
   const count = readAmount(text)
@@ -73,10 +82,14 @@ function scaleAmounts(line: string, factor: Fraction): string | null {
   if (size === null) return null
   const afterSize = count.rest.slice(size.length)
   // A letter must follow, so "7up", "5-spice" and "2." are not counts. "1 T" and "1 c" are unclear spoons and cups.
-  if (!/^\s+\p{L}/u.test(afterSize) || /^\s+[ct]\b/i.test(afterSize) || lengthNext.test(afterSize)) return null
+  if (!/^\s+\p{L}/u.test(afterSize) || /^\s+[ct]\b/i.test(afterSize)) return null
+  if (sizeNext.test(afterSize) || nameNext.test(afterSize)) return null
   const rest = scaleRest(afterSize, factor, container.test(withoutBrackets(afterSize)) || /\)\s*\p{L}/u.test(afterSize))
   return rest === null ? null : before + scaleAmount(count.amount, factor) + size + rest
 }
+
+/** Keeps one "≈" if the recipe already had its own. */
+const withMark = (before: string, shown: string) => (before + shown).replace(/≈\s*≈/, '≈')
 
 const withoutBrackets = (text: string) => text.replace(/\([^()]*\)/g, ' ')
 
@@ -136,13 +149,14 @@ function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean): str
   if (mayBeSize) return null
 
   const measures = scaleMeasures(text, factor, /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu) ?? scaleContainers(text, factor)
-  if (!measures || mayHaveAmount(measures.rest)) return null
-  return (before + measures.shown).replace(/≈\s*≈/, '≈') + measures.rest
+  if (!measures || !afterTotal.test(measures.rest)) return null
+  return withMark(before, measures.shown) + measures.rest
 }
 
 /** "1 packet" or "2 sticks". */
 function scaleContainers(text: string, factor: Fraction): { shown: string; rest: string } | null {
   const count = readAmount(text)
-  if (!count || !containerNext.test(count.rest)) return null
-  return { shown: scaleAmount(count.amount, factor), rest: count.rest }
+  const name = count && containerNext.exec(count.rest)?.[0]
+  if (!name) return null
+  return { shown: scaleAmount(count.amount, factor) + name, rest: count.rest.slice(name.length) }
 }

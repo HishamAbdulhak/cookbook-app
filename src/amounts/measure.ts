@@ -29,9 +29,16 @@ export const unitWord = new RegExp(
   `(?<!\\p{L})(?:${scalable.map((kind) => names[kind]).join('|')})(?!\\p{L})`,
   'iu',
 )
-export const length = names.length
-/** " cm" or " in" after a number, which makes it a size and not a count. */
-export const lengthNext = new RegExp(`^\\s*(?:${names.length}|in)(?!\\p{L})`, 'iu')
+export const lengthUnits = names.length
+/** " cm", " lb" or " minute" after a number, which makes it a size or a time and not a count. */
+export const sizeNext = new RegExp(
+  `^\\s*(?:${names.length}|in|${names.gram}|${names.metric}|${names.imperial}|(?:minute|hour|day|week|month|year)s?)(?!\\p{L})`,
+  'iu',
+)
+export const numberWord =
+  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|hundred|dozen|half|quarters?|thirds?|couple|per)\b/i
+
+const slash = /^\s*\/\s*/
 
 /** An amount with its unit, such as "1/2 cup" or "200-250g". */
 type Measure = { amount: Amount; gap: string; unit: string; kind: Kind }
@@ -52,7 +59,7 @@ function readMeasure(text: string, unitPattern: RegExp): { measure: Measure; res
 export function scaleMeasures(
   text: string,
   factor: Fraction,
-  separator = /^\s*\/\s*/,
+  separator = slash,
 ): { shown: string; rest: string } | null {
   let shown = ''
   let rest = text
@@ -73,7 +80,7 @@ export function scaleMeasures(
 export function skipSize(text: string, allowLength: boolean): string | null {
   const read = readMeasure(text, allowLength ? sizeOrLengthUnit : sizeUnit)
   if (!read) return null
-  const between = /^\s*\/\s*/.exec(read.rest)?.[0]
+  const between = slash.exec(read.rest)?.[0]
   return between === undefined ? read.rest : skipSize(read.rest.slice(between.length), allowLength)
 }
 
@@ -124,7 +131,7 @@ function showKitchen(amount: Fraction, unit: string, kind: 'cup' | 'tbsp' | 'tsp
 function showGrams(amount: Fraction, unit: string): Shown | null {
   const rounded = Math.round(valueOf(amount))
   // 187.5 to 188 is harmless. 1.5 to 2 is a third more than the recipe asks for.
-  if (Math.abs(rounded - valueOf(amount)) > valueOf(amount) / 5) return null
+  if (Math.abs(rounded - valueOf(amount)) > valueOf(amount) / 6) return null
   return { number: String(rounded), unit, isRounded: false, value: fraction(rounded) }
 }
 
@@ -134,7 +141,7 @@ function unitFor(amount: Fraction, unit: string): string {
   return full ? `${full[1]}${valueOf(amount) > 1 ? 's' : ''}${full[2]}` : unit
 }
 
-/** Shows a measure multiplied by `factor`, or null if no safe way to show it exists. */
+/** Shows a measure scaled by `factor`, or null if no safe way to show it exists. */
 function showMeasure({ amount, gap, unit, kind }: Measure, factor: Fraction): string | null {
   const ends = amount.ends.map((end) => {
     const scaled = times(end, factor)

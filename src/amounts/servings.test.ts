@@ -10,6 +10,9 @@ describe('servings', () => {
     ['6–8 people', 6, 7, '7–9⅓ people'],
     ['Serves 4', 4, 5, 'Serves 5'],
     ['4', 4, 2, '2'],
+    ['Serves 4.', 4, 6, 'Serves 6.'],
+    ['Makes about 12 rolls', 12, 24, 'Makes about 24 rolls'],
+    ['Servings: 4', 4, 6, 'Servings: 6'],
   ])('reads "%s" as %d and shows it for %d as "%s"', (text, low, chosen, shown) => {
     const servings = readServings(text)
     expect(servings?.low).toBe(low)
@@ -19,6 +22,7 @@ describe('servings', () => {
   it.each([
     '', 'a crowd', 'Serves four', '0 people', '8-6 people', '1,000 sweets', '2.5 people', '1½ loaves', '4-inch cake',
     '20 cm cake', '1 9-inch cake', '1 loaf (12 slices)', '4 or 5 people', '4+ people', '6-8-10 people',
+    'Serves four to 6', 'Serves 4 to six', 'Makes one 2 lb loaf', '2 lb loaf', 'Ready in 30 minutes', '30 minutes',
   ])('does not guess at "%s"', (text) => {
     expect(readServings(text)).toBeNull()
   })
