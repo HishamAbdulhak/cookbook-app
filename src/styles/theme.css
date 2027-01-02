@@ -1,4 +1,27 @@
 /* Colours, type and shapes that every screen shares. Light theme only. */
+/*
+ * Besley lacks thirds and eighths, so every fraction comes from Noto Serif, cut
+ * down to those characters. It is listed first in --font and its range keeps it
+ * away from all other text.
+ */
+@font-face {
+  font-family: 'Noto Serif Fractions';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('../assets/fonts/noto-serif-fractions-normal.woff2') format('woff2');
+  unicode-range: U+00BC-00BE, U+2150-215F, U+2189;
+}
+
+@font-face {
+  font-family: 'Noto Serif Fractions';
+  font-style: italic;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('../assets/fonts/noto-serif-fractions-italic.woff2') format('woff2');
+  unicode-range: U+00BC-00BE, U+2150-215F, U+2189;
+}
+
 :root {
   --background: #f1f0ef;
   --card: #f9f9f8;
@@ -12,7 +35,7 @@
   --control-edge: #82827c;
   --ruled-line: rgb(18 53 78 / 27%);
 
-  --font: 'Besley Variable', Georgia, serif;
+  --font: 'Noto Serif Fractions', 'Besley Variable', Georgia, serif;
   --corner: 3px;
 
   /*
