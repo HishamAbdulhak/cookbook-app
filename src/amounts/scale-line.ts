@@ -42,6 +42,11 @@ const startsWithItem = new RegExp(
 )
 /** "5 spice powder" and "2 percent milk": the number belongs to the name. */
 const nameNext = /^\s+(?:spice|grain|seed|bean|cheese|percent|per cent)\b/i
+/**
+ * "2 large eggs (100g)" is a total. After any other count, as in "4 salmon fillets (6 oz)",
+ * the amount in brackets may be for each one.
+ */
+const eggs = /^\s+(?:(?:extra|large|medium|small|free-range|organic|whole) )*eggs?(?: (?:whites?|yolks?))?(?![ -]?\p{L})/iu
 /** Words that may follow a total in brackets. Others, such as "15 oz can", may make it a size. */
 const afterTotal = /^(?:[\s,]+(?:\p{L}+ed|\p{L}+ly|in|total|weight|dry|fresh|frozen|raw|ground|without|shells?))*\s*$/iu
 
@@ -84,7 +89,7 @@ function scaleAmounts(line: string, factor: Fraction): string | null {
   // A letter must follow, so "7up", "5-spice" and "2." are not counts. "1 T" and "1 c" are unclear spoons and cups.
   if (!/^\s+\p{L}/u.test(afterSize) || /^\s+[ct]\b/i.test(afterSize)) return null
   if (sizeNext.test(afterSize) || nameNext.test(afterSize)) return null
-  const rest = scaleRest(afterSize, factor, container.test(withoutBrackets(afterSize)) || /\)\s*\p{L}/u.test(afterSize))
+  const rest = scaleRest(afterSize, factor, !eggs.test(afterSize) || /\)\s*\p{L}/u.test(afterSize))
   return rest === null ? null : before + scaleAmount(count.amount, factor) + size + rest
 }
 
@@ -145,8 +150,7 @@ function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean): str
 
   const isEach = /^\s*(?:each|apiece)\s*$/i.test(skipSize(text, true) ?? '')
   if (isEach) return inside
-  // "2 cans (400g)" and "2 salmon (150g) fillets" may mean each one or both.
-  if (mayBeSize) return null
+  if (mayBeSize && !/\btotal\b/i.test(inside)) return null
 
   const measures = scaleMeasures(text, factor, /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu) ?? scaleContainers(text, factor)
   if (!measures || !afterTotal.test(measures.rest)) return null
