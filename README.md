@@ -55,5 +55,6 @@ Deploying is done by hand. The checks on GitHub hold no deploy keys.
 ## Licences
 
 The [Besley](public/licences/Besley-OFL.txt) font is under the SIL Open Font License.
+Fraction characters use [Noto Serif](public/licences/NotoSerif-OFL.txt), under the same licence.
 The [card paper](public/licences/Paper002.txt) is public domain.
-Both licence files are served with the app.
+The licence files are served with the app.
