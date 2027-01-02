@@ -1,5 +1,5 @@
 import { digit, type Fraction, fraction, readAmount, scaleAmount } from './fraction'
-import { lengthUnits, numberWord, scaleMeasures, sizeNext, skipSize, unitWord } from './measure'
+import { type Kind, lengthUnits, numberWord, scaleMeasures, sizeNext, skipSize, unitWord } from './measure'
 import { requireServings } from './servings'
 
 export type ScaledLine = {
@@ -35,9 +35,9 @@ const notAmounts = [
 const singleItem =
   /(?:^\s*|\b(?:of|from|plus|and|or) |[,&+] ?)an? (?!(?:(?:good|large|small|generous|big) )?(?:pinch|handful|splash|dash|drizzle|knob|little|few|bit|sprinkl|squeeze|glug))/i
 const anotherContainer = new RegExp(`\\b(?:an?|another|extra) (?:${containerNames})\\b`, 'i')
-/** "Can of tomatoes" and "bunch of parsley" mean one of them. */
+/** "Can of tomatoes" and "large bunch parsley" mean one of them. "Rolls, to serve" has no number. */
 const startsWithItem = new RegExp(
-  `^\\s*(?:(?:${containerNames}|single)\\b|(?:pair|bunch|head|bulb|clove|slice|stalk|sprig) of\\b)`,
+  `^\\s*(?:(?:small|medium|large|big) )?(?:single (?!cream)|(?!tin foil)(?:${containerNames}|pair|bunch|head|bulb|clove|slice|stalk|sprig)(?<!s) [a-z])`,
   'i',
 )
 /** "5 spice powder" and "2 percent milk": the number belongs to the name. */
@@ -72,12 +72,15 @@ function scaleAmounts(line: string, factor: Fraction): string | null {
   if (mayHaveAmount(before)) return null
   const text = line.slice(before.length)
 
-  const measures = scaleMeasures(text, factor)
+  const kinds = new Set<Kind>()
+  const measures = scaleMeasures(text, factor, kinds)
   if (measures) {
     // "400g can" says how big the can is, not how much to use.
     const [ingredient = ''] = withoutBrackets(measures.rest).split(',')
     if (container.test(ingredient)) return null
-    const rest = scaleRest(measures.rest, factor, false)
+    // "1 lb (16 oz) pasta" repeats the amount. "2 lb fillets (6 oz)" may give the size of each one.
+    if (/^\s*\(/.test(measures.rest)) kinds.clear()
+    const rest = scaleRest(measures.rest, factor, false, kinds)
     return rest === null ? null : withMark(before, measures.shown) + rest
   }
 
@@ -132,27 +135,33 @@ function readPackSize(text: string): string | null {
 }
 
 /** Scales the totals in brackets. Null if anything else in the text may be an amount. */
-function scaleRest(text: string, factor: Fraction, mayBeSize: boolean): string | null {
-  if (mayHaveAmount(withoutBrackets(text))) return null
+function scaleRest(text: string, factor: Fraction, mayBeSize: boolean, kinds = new Set<Kind>()): string | null {
+  const outside = withoutBrackets(text)
+  if (mayHaveAmount(outside)) return null
+  // In "1 cup each blueberries and raspberries (150g each)", the 150g is for each ingredient.
+  if (/\beach\b/i.test(outside) && /\([^()]*\beach\b/i.test(text)) return null
   let isSafe = true
   const scaled = text.replace(/\(([^()]*)\)/g, (all, inside: string) => {
-    const shown = scaleBracket(inside, factor, mayBeSize)
+    const shown = scaleBracket(inside, factor, mayBeSize, kinds)
     isSafe &&= shown !== null
     return shown === null ? all : `(${shown})`
   })
   return isSafe ? scaled : null
 }
 
-function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean): string | null {
+function scaleBracket(inside: string, factor: Fraction, mayBeSize: boolean, kinds: Set<Kind>): string | null {
   if (!mayHaveAmount(inside)) return inside
   const [before] = beforeTotal.exec(inside)!
   const text = inside.slice(before.length)
 
   const isEach = /^\s*(?:each|apiece)\s*$/i.test(skipSize(text, true) ?? '')
   if (isEach) return inside
-  if (mayBeSize && !/\btotal\b/i.test(inside)) return null
+  const isTotal = /\btotal\b/i.test(inside)
+  if (mayBeSize && !isTotal) return null
 
-  const measures = scaleMeasures(text, factor, /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu) ?? scaleContainers(text, factor)
+  // In "(400g, 480g total)" only the last amount is the total.
+  const separator = isTotal ? undefined : /^(?:\s*[/,;]\s*|\s+or\s+)(?=\p{N})/iu
+  const measures = scaleMeasures(text, factor, new Set(kinds), separator) ?? scaleContainers(text, factor)
   if (!measures || !afterTotal.test(measures.rest)) return null
   return withMark(before, measures.shown) + measures.rest
 }

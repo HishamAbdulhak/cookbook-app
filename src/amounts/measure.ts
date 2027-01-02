@@ -11,7 +11,7 @@ const names = {
     'fluid ounces?|fl\\.? ?oz|ounces?|oz|pounds?|lbs?|pints?|pts?|quarts?|qts?|gallons?|gal',
   length: 'inch(?:es)?|cms?|centimet(?:er|re)s?|mms?|millimet(?:er|re)s?',
 }
-type Kind = keyof typeof names
+export type Kind = keyof typeof names
 
 const unitAtStart = (gap: string, kinds: Kind[]) =>
   new RegExp(
@@ -55,10 +55,15 @@ function readMeasure(text: string, unitPattern: RegExp): { measure: Measure; res
   }
 }
 
-/** Scales the measures `text` starts with: one, or the same amount in several units ("250g / 8 oz"). */
+/**
+ * Scales the measures `text` starts with: one, or the same amount in several units ("250g / 8 oz").
+ * Two measures of one kind, such as "150g/600g", are not the same amount, so they are refused.
+ * `seen` holds the kinds already used, and gains the ones read here.
+ */
 export function scaleMeasures(
   text: string,
   factor: Fraction,
+  seen = new Set<Kind>(),
   separator = slash,
 ): { shown: string; rest: string } | null {
   let shown = ''
@@ -66,7 +71,8 @@ export function scaleMeasures(
   for (;;) {
     const read = readMeasure(rest, scalableUnit)
     const scaled = read && showMeasure(read.measure, factor)
-    if (!scaled) return null
+    if (!scaled || seen.has(read.measure.kind)) return null
+    seen.add(read.measure.kind)
     shown += scaled
     rest = read.rest
     const between = separator.exec(rest)?.[0]

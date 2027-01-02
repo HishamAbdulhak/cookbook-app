@@ -27,7 +27,7 @@ describe('reading amounts', () => {
 })
 
 describe('lines without an amount', () => {
-  it.each(['salt to taste', 'Flour, for dusting', 'A pinch of salt', '2% milk', 'Cloves, to taste', ''])('leaves "%s" alone', (line) => {
+  it.each(['salt to taste', 'Flour, for dusting', 'A pinch of salt', '2% milk', 'Cloves, to taste', 'Single cream, to serve', 'Rolls, to serve', 'Tin foil', ''])('leaves "%s" alone', (line) => {
     expect(scaleLine(line, double)).toEqual({ text: line, status: 'no-amount' })
   })
 })
@@ -130,6 +130,9 @@ describe('second amounts', () => {
     ['1/2 cup/120ml milk', '1 cup/240ml milk'],
     ['2 egg whites, beaten (70g)', '4 egg whites, beaten (140g)'],
     ['4 salmon fillets (600g in total)', '8 salmon fillets (1200g in total)'],
+    ['4 salmon fillets (about 1.5 lb/680g total)', '8 salmon fillets (about 3 lb/1360g total)'],
+    ['1 lb (16 oz) pasta', '2 lb (32 oz) pasta'],
+    ['1 lb chicken breasts (8 oz each)', '2 lb chicken breasts (8 oz each)'],
     ['2 cans chickpeas (800g total)', '4 cans chickpeas (1600g total)'],
     ['2 1/4 tsp (1 packet) yeast', '4½ tsp (2 packet) yeast'],
     ['2 eggs (100g in total)', '4 eggs (200g in total)'],
@@ -171,6 +174,8 @@ describe('lines that cannot be read safely', () => {
     '1½ cups pumpkin puree (15 oz can)', '3 cups shredded cheese (12 oz bag)', '6 sausages (454g pack)',
     '2 lb salmon (6 oz fillets)', '4 chicken thighs (150 g each, skin on)', '2 eggs (60g ea.)',
     '4 salmon fillets (6 oz)', '4 potatoes (200g)', '2 cloves garlic (about 1 tsp minced)', '1 bunch spinach (about 4 cups)',
+    '2 cans chickpeas (400g, 480g total drained)', '4 salmon fillets (150g/600g total)', '2 eggs (50g, 100g total)',
+    '1 cup each blueberries and raspberries (150g each)', '2 lb salmon fillets (6 oz)',
     '2 egg noodle nests (100g)', '2 eggplants (600g)',
     '8 oz brick cream cheese', '250g tray mushrooms', '9 oz roll puff pastry',
     // A number that is part of the name
@@ -183,6 +188,7 @@ describe('lines that cannot be read safely', () => {
     '5-spice powder', '7up', '180°C water', '2', '1 T sugar', '1 c. sugar',
     'Two cups sugar and juice of 1 lemon', 'Fifteen basil leaves', '⅐ onion', '２ onions', '1 egg, 1 yolk',
     'Juice from a lemon', 'Salt and an egg', 'Can of tomatoes', 'Single egg', 'Pair of chicken breasts', 'Bunch of parsley',
+    'Small tin of tomatoes', 'Large bunch of basil', 'Bunch parsley', 'Clove garlic',
     // A heaped spoon is not an exact part of a cup
     '1 heaped tbsp flour', '2 eggs [100g]', '1 cup flour (120g', '1 onion (size 10)',
   ])('returns "%s" as written', (line) => {
